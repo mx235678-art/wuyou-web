@@ -113,6 +113,7 @@ async function searchProduct(name){
   if(!ok(r)){log('搜藏品失败 '+msg(r));return null}
   var rows=r.data.rows||[];
   log('搜到 '+rows.length+' 个: '+rows.slice(0,5).map(function(e){return e.name+'(id='+e.id+')'}).join(' / '));
+  if(rows[0])log('藏品字段: '+Object.keys(rows[0]).join(','));
   return rows.find(function(e){return String(e.name||'').indexOf(name)>=0})||rows[0]||null;
 }
 $('btnDeals').onclick=async function(){
@@ -125,8 +126,14 @@ $('btnDeals').onclick=async function(){
     $('floor').textContent=rows.length?'¥'+rows[0].price:'无挂单';log('地板 '+(rows.length?'¥'+rows[0].price:'无')+' 未锁定'+rows.length+'个')}
   else log('挂单列表失败 '+msg(lr));
   var r=await api('GET','/order/app/order/marketOrderTransaction/'+pid,{pageNum:1,pageSize:50});
-  if(!ok(r)){log('成交记录失败 code='+(r.data&&r.data.code)+' '+msg(r));return}
-  var deals=r.data.rows||[];
+  var deals=ok(r)?(r.data.rows||[]):[];
+  log('成交接口1 code='+(r.data&&r.data.code)+' 条数='+deals.length);
+  if(!deals.length){
+    var r2=await api('GET','/market/app/market/marketOrderTransaction/'+pid,{});
+    var d2=r2.data&&r2.data.data;
+    log('成交接口2 code='+(r2.data&&r2.data.code)+' 数据='+(Array.isArray(d2)?d2.length+'条':JSON.stringify(d2).slice(0,120)));
+    if(Array.isArray(d2)&&d2.length){deals=d2;r=r2}
+  }
   $('dealCount').textContent=r.data.total||deals.length;
   $('lastDeal').textContent=deals.length?'¥'+deals[0].price:'--';
   if(deals[0])log('成交字段: '+Object.keys(deals[0]).join(','));
