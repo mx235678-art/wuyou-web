@@ -37,6 +37,12 @@ td,th{padding:8px 4px;border-bottom:1px solid #f7e3e3;text-align:left}
 <div><span>最近成交</span><b id="lastDeal">--</b></div>
 <div><span>成交条数</span><b id="dealCount">--</b></div>
 </div>
+<div class="stat" style="margin-bottom:10px">
+<div><span>今日最高</span><b id="todayHigh">--</b></div>
+<div><span>今日最低</span><b id="todayLow">--</b></div>
+<div><span>今日成交</span><b id="todayCount">--</b></div>
+<div><span>小时成交</span><b id="hourCount">--</b></div>
+</div>
 <div class="card"><h2>成交记录</h2><div id="deals">还没查</div></div>
 <div id="log"></div>
 </div>
@@ -114,8 +120,8 @@ $('btnDeals').onclick=async function(){
   if(!TOKEN&&!(await login()))return;
   var pid=$('productId').value.trim();
   if(!pid){var prod=await searchProduct($('productName').value.trim());if(!prod){log('没搜到藏品');return}pid=prod.id;$('productId').value=pid;save()}
-  var lr=await api('GET','/market/app/market/list',{pageNum:1,pageSize:20,type:'1',key:'',status:0,sortType:4,productId:pid});
-  if(ok(lr)){var rows=(lr.data.rows||[]).filter(function(e){return e.status===0||e.status==='0'});
+  var lr=await api('GET','/market/app/market/list',{pageNum:1,pageSize:20,type:'1',key:'',status:1,sortType:4,productId:pid});
+  if(ok(lr)){var rows=(lr.data.rows||[]).filter(function(e){return e.status===1||e.status==='1'});
     $('floor').textContent=rows.length?'¥'+rows[0].price:'无挂单';log('地板 '+(rows.length?'¥'+rows[0].price:'无')+' 未锁定'+rows.length+'个')}
   else log('挂单列表失败 '+msg(lr));
   var r=await api('GET','/order/app/order/marketOrderTransaction/'+pid,{pageNum:1,pageSize:50});
@@ -124,8 +130,14 @@ $('btnDeals').onclick=async function(){
   $('dealCount').textContent=r.data.total||deals.length;
   $('lastDeal').textContent=deals.length?'¥'+deals[0].price:'--';
   if(deals[0])log('成交字段: '+Object.keys(deals[0]).join(','));
-  $('deals').innerHTML=deals.length?'<table><tr><th>成交价</th><th>编号</th><th>时间</th></tr>'+
-    deals.map(function(e){return '<tr><td class="price">¥'+e.price+'</td><td>'+(e.number||'')+'</td><td>'+(e.createTime||e.create_time||e.time||e.dealTime||'')+'</td></tr>'}).join('')+'</table>':'暂无成交';
+  var now=new Date(), today=deals.filter(function(e){var d=new Date(e.payTime);return d.toDateString()===now.toDateString()});
+  var hour=deals.filter(function(e){return now-new Date(e.payTime)<3600000});
+  $('todayHigh').textContent=today.length?'¥'+Math.max.apply(null,today.map(function(e){return +e.price})):'--';
+  $('todayLow').textContent=today.length?'¥'+Math.min.apply(null,today.map(function(e){return +e.price})):'--';
+  $('todayCount').textContent=today.length+(deals.length>=50?'+':'');
+  $('hourCount').textContent=hour.length;
+  $('deals').innerHTML=deals.length?'<table><tr><th>编号</th><th>时间</th><th>成交价</th></tr>'+
+    deals.map(function(e){return '<tr><td>'+(e.number||'')+'</td><td>'+(e.payTime||e.createTime||'')+'</td><td class="price">¥'+e.price+'</td></tr>'}).join('')+'</table>':'暂无成交';
   log('成交记录 '+deals.length+' 条');
 };
 log('就绪'+(TOKEN?' (已存登录)':''));
